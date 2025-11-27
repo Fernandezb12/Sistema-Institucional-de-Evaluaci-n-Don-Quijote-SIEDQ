@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PROFESOR
+}
+
+enum TestStatus {
+  BORRADOR
+  PUBLICADA
+  CERRADA
+}
+
+enum StudentStatus {
+  ACTIVO
+  INACTIVO
+}
+
+model User {
+  id             Int       @id @default(autoincrement())
+  nombreCompleto String
+  email          String    @unique
+  password       String
+  rol            Role
+  estado         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  teacherAssignments TeacherAssignment[]
+  tests          Test[]    @relation("TestCreator")
+}
+
+model Grade {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  nivel     String?
+  groups    Group[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Subject {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  assignments TeacherAssignment[]
+  tests     Test[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Group {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  gradeId   Int
+  grade     Grade    @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  assignments TeacherAssignment[]
+  students  Student[]
+  tests     Test[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TeacherAssignment {
+  id         Int      @id @default(autoincrement())
+  teacherId  Int
+  groupId    Int
+  subjectId  Int
+  teacher    User    @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  group      Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  subject    Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@unique([teacherId, groupId, subjectId])
+}
+
+model Student {
+  id        Int      @id @default(autoincrement())
+  nombres   String
+  apellidos String
+  documento String   @unique
+  groupId   Int
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  estado    StudentStatus @default(ACTIVO)
+  responses StudentResponse[]
+  results   TestResult[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Test {
+  id                Int      @id @default(autoincrement())
+  nombre            String
+  descripcion       String?
+  gradeId           Int?
+  subjectId         Int
+  groupId           Int?
+  createdBy         Int
+  fechaAplicacion   DateTime
+  cantidadPreguntas Int
+  estado            TestStatus @default(BORRADOR)
+  grade             Grade?  @relation(fields: [gradeId], references: [id])
+  subject           Subject @relation(fields: [subjectId], references: [id])
+  group             Group?  @relation(fields: [groupId], references: [id])
+  creator           User    @relation("TestCreator", fields: [createdBy], references: [id])
+  answerKeys        AnswerKey[]
+  responses         StudentResponse[]
+  results           TestResult[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model AnswerKey {
+  id               Int     @id @default(autoincrement())
+  testId           Int
+  numeroPregunta   Int
+  respuestaCorrecta String
+  test             Test   @relation(fields: [testId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  @@unique([testId, numeroPregunta])
+}
+
+model StudentResponse {
+  id               Int     @id @default(autoincrement())
+  testId           Int
+  studentId        Int
+  numeroPregunta   Int
+  respuestaEstudiante String
+  esCorrecta       Boolean @default(false)
+  test             Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
+  student          Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  @@unique([testId, studentId, numeroPregunta])
+}
+
+model TestResult {
+  id              Int     @id @default(autoincrement())
+  testId          Int
+  studentId       Int
+  totalCorrectas  Int
+  totalPreguntas  Int
+  porcentaje      Float
+  calificacion    Float?
+  aprobado        Boolean
+  test            Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
+  student         Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  @@unique([testId, studentId])
+}
